@@ -1,198 +1,136 @@
 #!/usr/bin/env python3
 """Draws the profile artwork. Edit PROJECTS or RINGS, then run: python3 src/build.py"""
-import base64, math, random
+import base64, math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT.parent / "assets"
-NIGHT, IVORY, GOLD, MIST = "#070C1B", "#F5EFE6", "#D6A66A", "#B4BED2"
+RED, YELLOW, SKY, BLUE, PINK, PLUM, NIGHT, CREAM = (
+    "#F4532F", "#FFC02E", "#A8DDEA", "#1557C0", "#FF9DB5", "#45195C", "#0D1230", "#FFF3DB")
 
-# name, line under the name, stars (x, y, size), lines between stars, fine lines
+# ---------------------------------------------------------------- cover
+# Every letter fills a 230 x 460 panel and is made of blocks and arcs, stroke 62.
+O = "M0 115A115 115 0 0 1 230 115V345A115 115 0 0 1 0 345ZM62 115V345A53 53 0 0 0 168 345V115A53 53 0 0 0 62 115Z"
+LETTERS = [  # sky, letter, sun, shape
+    (RED, CREAM, YELLOW, O),
+    (YELLOW, PLUM, CREAM, "M0 0H62V345A53 53 0 0 0 168 345V0H230V345A115 115 0 0 1 0 345Z"),
+    (SKY, BLUE, YELLOW, "M0 0H115A115 115 0 0 1 115 230A115 115 0 0 1 230 345V460H168V345A53 53 0 0 0 62 345V460H0ZM62 62V168H115A53 53 0 0 0 115 62Z"),
+    (RED, CREAM, YELLOW, "M0 460V115A115 115 0 0 1 230 115V460H168V322H62V460ZM62 260H168V115A53 53 0 0 0 62 115Z"),
+    (PINK, BLUE, RED, "M0 0H62L168 262V0H230V460H168L62 198V460H0Z"),
+    (PLUM, YELLOW, CREAM, O),
+    (NIGHT, SKY, CREAM, "M230 0H115A115 115 0 0 0 0 115V146A115 115 0 0 0 115 261A53 53 0 0 1 168 314V345A53 53 0 0 1 115 398H0V460H115A115 115 0 0 0 230 345V314A115 115 0 0 0 115 199A53 53 0 0 1 62 146V115A53 53 0 0 1 115 62H230Z"),
+]
+
+def cover():
+    W, H, r = 1610, 460, 42
+    # The sun hops from one letter's opening to the next and becomes a moon in the last two.
+    stops = [(115,345),(115,115),(345,225),(570,115),(805,135),(1055,62),(1265,115),(1265,345),(1452,330)]
+    step = 94/len(stops); keys = []
+    for k,(x,y) in enumerate(stops):
+        t = f"{{transform:translate({x}px,{y}px)}}"
+        keys.append(f"{k*step:.2f}%,{(k+.6)*step:.2f}%{t}")
+    css = (".s{transform:translate(115px,345px);animation:day 27s ease-in-out infinite}"
+           "@keyframes day{" + "".join(keys) + "95%{transform:translate(1452px,560px)}95.01%{transform:translate(115px,560px)}100%{transform:translate(115px,345px)}}"
+           "@media (prefers-reduced-motion:reduce){.s{animation:none}}")
+    b = []
+    for i,(sky,ink,sun,d) in enumerate(LETTERS):
+        x = i*230
+        moon = f'<circle cx="19" cy="-12" r="{r-6}" fill="{sky}"/>' if i > 4 else ''
+        b.append(f'<path d="M{x} 0H{W}V{H}H{x}z" fill="{sky}"/><clipPath id="c{i}"><path d="M{x+1} 0h228v{H}h-228z"/></clipPath>'
+                 f'<g clip-path="url(#c{i})"><g class="s"><circle r="{r}" fill="{sun}"/>{moon}</g></g>'
+                 f'<path transform="translate({x} 0)" d="{d}" fill="{ink}" fill-rule="evenodd"/>')
+    return page(W, H, "OURANOS", "".join(b), css, font=False)
+
+# ---------------------------------------------------------------- projects
+# name, line, stars, lines between them, panel colour, drawing colour, text colour
 PROJECTS = [
     ("Amadeus", "AI agents that work together",
-     [(0,118,5),(-48,100,3),(-80,34,4),(-58,-34,3),(-66,-80,4),(-96,-124,6),
-      (48,100,3),(80,34,4),(58,-34,3),(66,-80,4),(96,-124,6),(-24,-80,2),(0,-80,2.5),(24,-80,2)],
-     [(0,1),(1,2),(2,3),(3,4),(4,5),(0,6),(6,7),(7,8),(8,9),(9,10),(4,11),(11,12),(12,13),(13,9)],
-     [(11,0),(12,0),(13,0)]),
-    ("En Müsait", "Appointments for services",
-     [(-46,-62,5),(46,-62,3.5),(0,0,4),(-46,62,3.5),(46,62,5),(0,34,2)],
-     [(0,1),(0,2),(1,2),(2,3),(2,4),(3,4)], [(2,5)]),
+     [(0,118),(-62,92),(-84,30),(-58,-38),(-66,-86),(-96,-128),(62,92),(84,30),(58,-38),(66,-86),(96,-128),(-24,-86),(24,-86)],
+     [(0,1),(1,2),(2,3),(3,4),(4,5),(0,6),(6,7),(7,8),(8,9),(9,10),(4,9),(11,0),(12,0)], BLUE, CREAM, CREAM),
+    ("En Müsait", "Appointments for services", [(-46,-62),(46,-62),(0,0),(-46,62),(46,62)],
+     [(0,1),(0,2),(1,2),(2,3),(2,4),(3,4)], YELLOW, RED, NIGHT),
     ("Career-Match", "Skills matched to jobs",
-     [(-70,0,5),(-24,-44,3),(24,0,4),(-24,44,3),(-24,0,4),(24,-44,3),(70,0,5),(24,44,3)],
-     [(0,1),(1,2),(2,3),(3,0),(4,5),(5,6),(6,7),(7,4)], []),
+     [(-74,0),(-25,-48),(24,0),(-25,48),(-24,0),(25,-48),(74,0),(25,48)],
+     [(0,1),(1,2),(2,3),(3,0),(4,5),(5,6),(6,7),(7,4)], SKY, BLUE, NIGHT),
     ("UGC Video Factory", "A prompt becomes a video",
-     [(-74,-50,4),(74,-50,3),(74,50,4),(-74,50,3),(-20,-27,3),(30,0,5),(-20,27,3)],
-     [(0,1),(1,2),(2,3),(3,0),(4,5),(5,6),(6,4)], []),
-    ("AI Dressly", "Virtual try-on",
-     [(-15,-54,3),(0,-70,4),(15,-54,3),(0,-32,4),(-80,34,5),(80,34,5)],
-     [(0,1),(1,2),(2,3),(3,4),(3,5),(4,5)], []),
-    ("Gymble", "Fitness, on mobile",
-     [(-42,-46,4),(-42,46,3),(-72,-26,3),(-72,26,4),(42,-46,3),(42,46,4),(72,-26,4),(72,26,3),(-42,0,2.5),(42,0,2.5)],
-     [(0,8),(8,1),(0,2),(2,3),(3,1),(4,9),(9,5),(4,6),(6,7),(7,5),(8,9)], []),
+     [(-78,-54),(78,-54),(78,54),(-78,54),(-18,-26),(30,0),(-18,26)],
+     [(0,1),(1,2),(2,3),(3,0),(4,5),(5,6),(6,4)], PINK, PLUM, NIGHT),
+    ("AI Dressly", "Virtual try-on", [(-22,-52),(0,-72),(20,-52),(0,-28),(-88,38),(88,38)],
+     [(0,1),(1,2),(2,3),(3,4),(3,5),(4,5)], PLUM, PINK, CREAM),
+    ("Gymble", "Fitness, on mobile", [(-46,-50),(-46,50),(-80,-28),(-80,28),(46,-50),(46,50),(80,-28),(80,28),(-46,0),(46,0)],
+     [(0,1),(2,3),(4,5),(6,7),(8,9),(0,2),(1,3),(4,6),(5,7)], RED, YELLOW, NIGHT),
 ]
-# outermost ring first
+
+def projects(mobile):
+    if mobile:
+        W, H = 600, 1270
+        cells = [(0,0,600,490),(0,490,300,260),(300,490,300,260),(0,750,300,260),(300,750,300,260),(0,1010,600,260)]
+    else:
+        W, H = 1200, 720
+        cells = [(0,0,396,720),(396,0,262,360),(658,0,262,360),(920,0,280,360),(396,360,402,360),(798,360,402,360)]
+    css = (".p{stroke-dasharray:14 400;stroke-dashoffset:15;animation:p 9s linear infinite}"
+           "@keyframes p{0%{stroke-dashoffset:15}8%,100%{stroke-dashoffset:-101}}"
+           "@media (prefers-reduced-motion:reduce){.p{display:none}}")
+    b = []
+    for i,((x,y,w,h),(name,line,st,ed,bg,ink,txt)) in enumerate(zip(cells,PROJECTS)):
+        big = i == 0
+        s = (1.2 if mobile else 1.55) if big else (.92 if mobile else 1.12)
+        ns, ls = (54, 25) if big else ((26, 18.5) if mobile else (26.5, 19))
+        m = 24 if mobile else 24
+        cx, cy = x+w/2, y+(h-ns-ls-m*1.2)/2+(8 if big else 4)
+        sw = 13 if big else 9
+        P = [(cx+a*s, cy+c*s) for a,c in st]
+        seg = lambda a,c: "M%.1f %.1fL%.1f %.1f" % (*P[a],*P[c])
+        b.append(f'<path d="M{x} {y}h{w}v{h}h-{w}z" fill="{bg}"/>'
+                 f'<path d="{"".join(seg(*e) for e in ed)}" stroke="{ink}" stroke-width="{sw}" stroke-linecap="round" fill="none"/>'
+                 + "".join(f'<circle cx="{a:.1f}" cy="{c:.1f}" r="{sw*1.15:.1f}" fill="{ink}"/>' for a,c in P)
+                 + "".join(f'<path class="p" pathLength="100" style="animation-delay:{(n*.7+i*1.3)%9-9:.1f}s" d="{seg(*e)}" stroke="{bg}" stroke-width="{sw*.5:.1f}"/>' for n,e in enumerate(ed))
+                 + f'<text x="{x+m}" y="{y+h-m-ls*1.3:.0f}" font-size="{ns}" class="b" letter-spacing="-.02em" fill="{txt}">{name}</text>'
+                 f'<text x="{x+m}" y="{y+h-m}" font-size="{ls}" fill="{txt}">{line}</text>')
+    return page(W, H, "Projects: " + ", ".join(p[0] for p in PROJECTS), "".join(b), css)
+
+# ---------------------------------------------------------------- tools, outermost ring first
 RINGS = [
-    ("Interface", ["Flutter", "Dart", "React", "Next.js", "TypeScript", "Tailwind CSS"]),
-    ("Backend", ["NestJS", "Node.js", "Go", "PostgreSQL", "Redis"]),
-    ("AI systems", ["Agent orchestration", "MCP", "Memory systems"]),
-    ("Infrastructure", ["Docker", "Linux", "CI/CD", "Self-hosting"]),
+    ("Interface", BLUE, CREAM, ["Flutter", "Dart", "React", "Next.js", "TypeScript", "Tailwind CSS"]),
+    ("Backend", SKY, NIGHT, ["NestJS", "Node.js", "Go", "PostgreSQL", "Redis"]),
+    ("AI systems", PINK, NIGHT, ["Agent orchestration", "MCP", "Memory systems"]),
+    ("Infrastructure", RED, NIGHT, ["Docker", "Linux", "CI/CD", "Self-hosting"]),
 ]
 
-def b64(name): return base64.b64encode((ROOT / name).read_bytes()).decode()
-
-STYLE = f"""<style>
-@font-face{{font-family:Fell;src:url(data:font/woff2;base64,FELL)}}
-@font-face{{font-family:Ale;src:url(data:font/woff2;base64,{b64('alegreya-sans.woff2')})}}
-.f{{font-family:Fell,Georgia,serif}}.a{{font-family:Ale,'Gill Sans',Arial,sans-serif}}
-.tw{{animation:tw 5s ease-in-out infinite}}
-@keyframes tw{{50%{{opacity:.25}}}}
-.run{{stroke-dasharray:22 200;stroke-dashoffset:23;animation:run 12s linear infinite}}
-@keyframes run{{0%{{stroke-dashoffset:23}}9%,100%{{stroke-dashoffset:-101}}}}
-.flare{{transform-box:fill-box;transform-origin:center;animation:flare 10s ease-out infinite}}
-@keyframes flare{{0%,57%{{opacity:0;transform:scale(.3)}}63%{{opacity:1;transform:scale(1)}}85%,100%{{opacity:0;transform:scale(1.5)}}}}
-.comet{{stroke-dasharray:9 200;stroke-dashoffset:9;animation:comet 10s cubic-bezier(.45,0,.7,1) infinite}}
-@keyframes comet{{0%,8%{{stroke-dashoffset:9}}60%,100%{{stroke-dashoffset:-101}}}}
-.hand{{animation:hand 48s ease-in-out infinite alternate}}
-@keyframes hand{{from{{transform:rotate(-74deg)}}to{{transform:rotate(74deg)}}}}
-@media (prefers-reduced-motion:reduce){{.tw,.hand{{animation:none}}.run,.comet,.flare{{display:none}}}}
-</style>"""
-
-def svg(w, h, title, body):
-    style = STYLE.replace("FELL", b64("fell-italic.woff2" if 'data-face="italic"' in body else "fell.woff2"))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img">'
-            f'<title>{title}</title>{style}{body}</svg>')
-
-def spark(x, y, r, color=IVORY, extra=""):
-    """Four-pointed star, as in the cover painting."""
-    k = r * .16
-    pts = [(0,-r),(k,-k),(r,0),(k,k),(0,r),(-k,k),(-r,0),(-k,-k)]
-    return f'<path d="M{" L".join(f"{x+a:.1f} {y+b:.1f}" for a,b in pts)}Z" fill="{color}" {extra}/>'
-
-def dust(w, h, n, seed):
-    rnd = random.Random(seed); out = []
-    for i in range(n):
-        x, y, r = rnd.uniform(24,w-24), rnd.uniform(24,h-24), rnd.choice([.7,.7,.9,1.2,1.6])
-        c = rnd.choice([IVORY, IVORY, MIST, GOLD])
-        tw = f' class="tw" style="animation-delay:-{rnd.uniform(0,5):.1f}s"' if i % 5 == 0 else ''
-        out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="{c}" opacity="{rnd.uniform(.2,.7):.2f}"{tw}/>')
-    return "".join(out)
-
-def frame(w, h):
-    """Graduated border of a printed star chart."""
-    d = []
-    for x in range(30, w-29, 10):
-        l = 8 if (x-30) % 50 == 0 else 4
-        d.append(f"M{x} 14v{l}M{x} {h-14}v-{l}")
-    for y in range(30, h-29, 10):
-        l = 8 if (y-30) % 50 == 0 else 4
-        d.append(f"M14 {y}h{l}M{w-14} {y}h-{l}")
-    return (f'<g fill="none" stroke="{GOLD}"><rect x="14" y="14" width="{w-28}" height="{h-28}" opacity=".7"/>'
-            f'<rect x="25" y="25" width="{w-50}" height="{h-50}" opacity=".3"/><path d="{"".join(d)}" opacity=".5"/></g>')
-
-def ground(w, h, gx, gy):
-    return (f'<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="{gx}" cy="{gy}" r="{max(w,h)*.7:.0f}">'
-            f'<stop offset="0" stop-color="#1B2450"/><stop offset=".45" stop-color="#0E1631"/><stop offset="1" stop-color="{NIGHT}"/>'
-            f'</radialGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/>')
-
-def hero(mobile):
-    w, ox = (750, 815) if mobile else (1600, 0)
-    arc = "M735 500C745 380 820 300 903 265C1000 218 1110 192 1221 191L1459 190"
-    b = [f'<defs><linearGradient id="s" x2="{0 if mobile else 1}" y2="{1 if mobile else 0}"><stop stop-color="{NIGHT}" stop-opacity=".75"/>'
-         f'<stop offset=".6" stop-color="{NIGHT}" stop-opacity="0"/></linearGradient></defs>',
-         f'<g transform="translate(-{ox} 0)"><image href="data:image/jpeg;base64,{b64("sky.jpg")}" width="1600" height="500"/></g>',
-         f'<rect width="{w}" height="500" fill="url(#s)"/><g transform="translate(-{ox} 0)">',
-         f'<path class="comet" pathLength="100" d="{arc}" fill="none" stroke="{GOLD}" stroke-width="7" stroke-linecap="round" opacity=".35"/>',
-         f'<path class="comet" pathLength="100" d="{arc}" fill="none" stroke="#FFF3DC" stroke-width="2.6" stroke-linecap="round"/>',
-         f'<g class="flare"><circle cx="1503" cy="190" r="62" fill="none" stroke="{GOLD}" stroke-width="2"/>{spark(1503,190,58,"#FFF6E6")}</g>']
-    for i,(x,y,r) in enumerate([(146,21,15),(854,30,14),(1313,315,20),(1475,54,14),(1409,245,9)]):
-        b.append(spark(x,y,r,"#FFF0D4",f'class="tw" style="animation-delay:-{i*.9:.1f}s"'))
-    b.append('</g>')
-    if mobile:
-        b.append(f'<text class="f" x="40" y="126" font-size="92" fill="{IVORY}">Emre Gürel</text>'
-                 f'<text class="a" x="45" y="172" font-size="30" fill="{IVORY}">Full-stack engineer, AI systems</text>')
-    else:
-        b.append(f'<text class="f" x="98" y="248" font-size="146" fill="{IVORY}">Emre Gürel</text>'
-                 f'<text class="a" x="105" y="312" font-size="36" fill="{IVORY}">Full-stack engineer, AI systems, product builder</text>')
-    return svg(w, 500, "Emre Gürel, full-stack engineer", "".join(b))
-
-def figure(i, p, cx, cy, s, ns, ls, drop):
-    name, line, stars, edges, fine = p
-    P = lambda k: (cx+stars[k][0]*s, cy+stars[k][1]*s)
-    seg = lambda es: "".join("M%.1f %.1fL%.1f %.1f" % (*P(a),*P(b)) for a,b in es)
-    o = [f'<path d="{seg(fine)}" stroke="{GOLD}" stroke-width="1" opacity=".45"/>',
-         f'<path d="{seg(edges)}" stroke="{GOLD}" stroke-width="1.5" opacity=".75"/>']
-    for n,(a,b_) in enumerate(edges):
-        (x1,y1),(x2,y2) = P(a),P(b_)
-        o.append(f'<path class="run" pathLength="100" style="animation-delay:{(n*.9+i*1.7)%12-12:.1f}s" d="M{x1:.1f} {y1:.1f}L{x2:.1f} {y2:.1f}" stroke="#FFF3DC" stroke-width="2.4" stroke-linecap="round"/>')
-    for n,(x,y,r) in enumerate(stars):
-        X,Y = P(n); R = r*max(1,s*.9)
-        o.append(f'<circle cx="{X:.1f}" cy="{Y:.1f}" r="{R*2.4:.1f}" fill="{GOLD}" opacity=".16"/>')
-        o.append(spark(X,Y,R*3,IVORY,f'class="tw" style="animation-delay:-{(n*1.7+i)%5:.1f}s"') if r>=4 else '')
-        o.append(f'<circle cx="{X:.1f}" cy="{Y:.1f}" r="{R*.75:.1f}" fill="{IVORY}"/>')
-    o.append(f'<text class="f" data-face="italic" x="{cx}" y="{cy+drop}" text-anchor="middle" font-size="{ns}" fill="{IVORY}">{name}</text>'
-             f'<text class="a" x="{cx}" y="{cy+drop+ls*1.35:.0f}" text-anchor="middle" font-size="{ls}" fill="{MIST}">{line}</text>')
-    return "".join(o)
-
-def atlas(mobile):
-    w,h = (600,1290) if mobile else (1200,740)
-    if mobile:
-        spots = [(300,205,1.25,50,25,210),(160,575,.95,33,20,120),(440,575,.95,33,20,120),
-                 (160,835,.95,31,20,120),(440,835,.95,33,20,120),(300,1095,.95,33,20,120)]
-        pole = (300,190)
-    else:
-        spots = [(235,315,1.6,62,25,262),(558,170,1.1,36,21,130),(796,170,1.1,36,21,130),
-                 (1040,170,1.1,32,21,130),(677,505,1.15,36,21,112),(918,495,1.15,36,21,122)]
-        pole = (235,300)
-    x0,y0 = pole
-    grid = "".join(f'<circle cx="{x0}" cy="{y0}" r="{r}"/>' for r in range(230,1300,170))
-    grid += "".join(f'<path d="M{x0+230*math.cos(t):.0f} {y0+230*math.sin(t):.0f}L{x0+1400*math.cos(t):.0f} {y0+1400*math.sin(t):.0f}"/>'
-                    for t in [math.radians(a) for a in range(0,360,20)])
-    b = (ground(w,h,*pole) + f'<clipPath id="c"><rect x="25" y="25" width="{w-50}" height="{h-50}"/></clipPath>'
-         f'<g clip-path="url(#c)" fill="none" stroke="{MIST}" stroke-width="1" opacity=".13">{grid}</g>'
-         + dust(w,h,150,4) + frame(w,h) + '<g fill="none">'
-         + "".join(figure(i,p,*spots[i]) for i,p in enumerate(PROJECTS)) + '</g>')
-    return svg(w,h,"Star chart in which each project is a constellation: " + ", ".join(p[0] for p in PROJECTS), b)
-
-def astrolabe(mobile):
-    w,h = (600,400) if mobile else (1200,660)
-    cx,cy = (300,318) if mobile else (600,592)
-    rings = [(243,21),(193,20),(143,18.5),(93,16)] if mobile else [(495,31),(400,30),(305,28),(210,25)]
-    gap = 50 if mobile else 95
-    edges = [r+gap/2 for r,_ in rings] + [rings[-1][0]-gap/2]
+def tools(mobile):
+    W, H = (600, 366) if mobile else (1200, 680)
+    cx, cy = W/2, (308 if mobile else 612)
+    R, gap = (286, 50) if mobile else (580, 101)
+    sizes = (20, 19, 17.5, 15) if mobile else (33, 32, 30, 26)
     arc = lambda r: f"M{cx-r:.1f} {cy}A{r:.1f} {r:.1f} 0 0 1 {cx+r:.1f} {cy}"
-    o = [ground(w,h,cx,cy), dust(w,h,90,9), frame(w,h)]
-    o.append(f'<path d="{arc(edges[0])}Z" fill="{NIGHT}" opacity=".5"/><g fill="none" stroke="{GOLD}">'
-             + "".join(f'<path d="{arc(e)}" opacity=".65"/>' for e in edges))
-    t = ""
-    for a in range(0,181,2):
-        c,s = math.cos(math.radians(a)),math.sin(math.radians(a)); L = 10 if a%10==0 else 5
-        t += f"M{cx+edges[0]*c:.1f} {cy-edges[0]*s:.1f}L{cx+(edges[0]-L)*c:.1f} {cy-(edges[0]-L)*s:.1f}"
-    o.append(f'<path d="{t}" opacity=".5"/><path d="M{cx-edges[0]} {cy}H{cx+edges[0]}"/></g>')
-    # sweeping rule
-    o.append(f'<g transform="translate({cx} {cy})"><g class="hand"><path d="M0 0V-{edges[0]:.0f}" stroke="{GOLD}" stroke-width="1.5" opacity=".55"/>'
-             f'{spark(0,-edges[0],11 if mobile else 16,"#FFF3DC")}</g></g>')
-    for i,((r,fs),(label,words)) in enumerate(zip(rings,RINGS)):
-        o.append(f'<path id="r{i}" d="{arc(r-fs*.3)}" fill="none"/>')
-        est = [len(x)*fs*.47 for x in words]; total = math.pi*r
-        space = (total-sum(est))/(len(words)); pos = space/2
-        for k,(wd,e) in enumerate(zip(words,est)):
-            o.append(f'<text class="f" font-size="{fs}" fill="{IVORY}" text-anchor="middle"><textPath href="#r{i}" startOffset="{(pos+e/2)/total*100:.2f}%">{wd}</textPath></text>')
-            pos += e+space
-            if k < len(words)-1:
-                th = math.pi - (pos-space/2)/r
-                o.append(spark(cx+r*math.cos(th),cy-r*math.sin(th),fs*.24,GOLD))
-        e = edges[i]; dur = 34-6*i
-        o.append(f'<g><animateMotion dur="{dur}s" begin="-{dur*(.2+.17*i):.1f}s" repeatCount="indefinite" path="{arc(e)}"/>'
-                 f'<circle r="{9 if mobile else 13}" fill="{GOLD}" opacity=".2"/><circle r="{3.5 if mobile else 5}" fill="#FFF3DC"/></g>')
-        lx, ly = max(cx-r, 64), cy+(24 if mobile else 30)+(20 if mobile and i%2 else 0)
-        o.append(f'<text class="a" x="{lx}" y="{ly}" text-anchor="middle" font-size="{16 if mobile else 17.5}" fill="{GOLD}">{label}</text>')
-    R = edges[-1]
-    o.append(f'<path d="{arc(R*.42)}Z" fill="{GOLD}"/>' + "".join(
-        f'<path d="M{cx+R*.52*math.cos(a):.1f} {cy-R*.52*math.sin(a):.1f}L{cx+R*(.78 if n%2 else .66)*math.cos(a):.1f} {cy-R*(.78 if n%2 else .66)*math.sin(a):.1f}" stroke="{GOLD}" stroke-width="2"/>'
-        for n,a in enumerate(math.radians(x) for x in range(15,166,15))))
-    return svg(w,h,"Astrolabe of tools. " + " ".join(f"{l}: {', '.join(x)}." for l,x in RINGS), "".join(o))
+    core = R-4*gap
+    css = (f".o{{transform-origin:{cx}px {cy}px;animation:o 40s linear infinite}}@keyframes o{{from{{transform:rotate(-8deg)}}to{{transform:rotate(188deg)}}}}"
+           "@media (prefers-reduced-motion:reduce){.o{animation:none}}")
+    b = [f'<path d="M0 0h{W}v{H}h-{W}z" fill="{NIGHT}"/><clipPath id="h"><path d="M0 0h{W}v{cy}h-{W}z"/></clipPath>']
+    for i,((label,bg,txt,words),fs) in enumerate(zip(RINGS,sizes)):
+        e = R-i*gap; r = e-gap/2-fs*.34
+        b.append(f'<path d="{arc(e)}Z" fill="{bg}"/><path id="r{i}" d="{arc(r)}" fill="none"/>')
+        est = [len(x)*fs*.53 for x in words]; total = math.pi*r
+        space = (total-sum(est))/len(words); pos = space/2
+        for k,(wd,l) in enumerate(zip(words,est)):
+            b.append(f'<text font-size="{fs}" class="b" fill="{txt}" text-anchor="middle"><textPath href="#r{i}" startOffset="{(pos+l/2)/total*100:.2f}%">{wd}</textPath></text>')
+            pos += l+space
+        lx = cx-e+gap/2
+        ly = cy+((22 + 20*(i%2)) if mobile else 38)
+        b.append(f'<text x="{max(lx,48):.0f}" y="{ly}" font-size="{15.5 if mobile else 17}" text-anchor="middle" fill="{CREAM}">{label}</text>')
+    b.append(f'<path d="{arc(core)}Z" fill="{YELLOW}"/>')
+    for i in range(1,4):  # a small body riding each ring's edge
+        d = 34+i*9
+        b.append(f'<g clip-path="url(#h)"><g class="o" style="animation-duration:{d}s;animation-delay:-{d*(.12+.21*i):.1f}s">'
+                 f'<circle cx="{cx-R+i*gap}" cy="{cy}" r="{6 if mobile else 11}" fill="{YELLOW}"/></g></g>')
+    return page(W, H, "Tools. " + " ".join(f"{l}: {', '.join(w)}." for l,_,_,w in RINGS), "".join(b), css)
 
-OUT.mkdir(exist_ok=True)
-for name, fn in (("cover",hero),("atlas",atlas),("astrolabe",astrolabe)):
-    for m in (False,True):
-        f = OUT / f"{name}{'-mobile' if m else ''}.svg"; f.write_text(fn(m), encoding="utf-8"); print(f.name, f.stat().st_size)
+def page(w, h, title, body, css, font=True):
+    if font:
+        f = base64.b64encode((ROOT / "jost.woff2").read_bytes()).decode()
+        css = f"@font-face{{font-family:J;font-weight:400 700;src:url(data:font/woff2;base64,{f})}}text{{font-family:J,Futura,Arial,sans-serif;font-weight:500}}.b{{font-weight:700}}" + css
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img"><title>{title}</title><style>{css}</style>{body}</svg>'
+
+for name, art in (("ouranos", cover()), ("projects", projects(False)), ("projects-mobile", projects(True)),
+                  ("tools", tools(False)), ("tools-mobile", tools(True))):
+    f = OUT / f"{name}.svg"; f.write_text(art, encoding="utf-8"); print(f.name, f.stat().st_size)
